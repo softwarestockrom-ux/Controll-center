@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro Admin Panel</title>
+
+<style>
+body { margin:0; font-family:Arial; background:#0f172a; color:#fff; }
+header { background:#1e293b; padding:15px; text-align:center; font-size:20px; }
+
+.container { padding:15px; }
+
+.card {
+  background:#1e293b;
+  padding:15px;
+  margin:10px 0;
+  border-radius:10px;
+}
+
+button {
+  background:#22c55e;
+  border:none;
+  padding:8px 12px;
+  border-radius:6px;
+  color:#fff;
+  cursor:pointer;
+}
+
+input, select {
+  width:100%;
+  padding:8px;
+  margin:5px 0;
+  border-radius:6px;
+  border:none;
+}
+
+table {
+  width:100%;
+  margin-top:10px;
+  border-collapse: collapse;
+}
+
+td, th {
+  padding:8px;
+  border-bottom:1px solid #333;
+}
+
+.hidden { display:none; }
+
+.modal {
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background:rgba(0,0,0,0.7);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+
+.modal-content {
+  background:#1e293b;
+  padding:20px;
+  border-radius:10px;
+  width:400px;
+  max-height:90%;
+  overflow:auto;
+}
+</style>
+</head>
+
+<body>
+
+<header>🔥 PRO ADMIN PANEL</header>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="loginBox" class="card">
+<h3>Admin Login</h3>
+<input id="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden">
+
+<div class="card">
+<button onclick="tab('orders')">Orders</button>
+<button onclick="tab('payments')">Payments</button>
+<button onclick="tab('services')">Services</button>
+<button onclick="tab('users')">Users</button>
+</div>
+
+<!-- ORDERS -->
+<div id="ordersTab" class="card">
+<h3>Orders</h3>
+<input placeholder="Search..." onkeyup="searchOrders(this.value)">
+<table id="ordersTable"></table>
+</div>
+
+<!-- PAYMENTS -->
+<div id="paymentsTab" class="card hidden">
+<h3>Payments</h3>
+<table id="paymentsTable"></table>
+</div>
+
+<!-- SERVICES -->
+<div id="servicesTab" class="card hidden">
+<h3>Services</h3>
+<button onclick="openService()">+ Add Service</button>
+<table id="servicesTable"></table>
+</div>
+
+<!-- USERS -->
+<div id="usersTab" class="card hidden">
+<h3>Users</h3>
+<table id="usersTable"></table>
+</div>
+
+</div>
+</div>
+
+<!-- MODALS -->
+<div id="modal" class="modal hidden">
+<div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+
+const API = "https://script.google.com/macros/s/AKfycbxQ1FPKu_fy357gG2-nNiT58iO8omEbYl8FKelgWB40obsGF8Ie2u3eLPiBsLIxbuEGyw/exec";
+
+/* LOGIN */
+function login(){
+fetch(API,{
+method:"POST",
+body:JSON.stringify({action:"adminLogin",email:email.value,password:password.value})
+})
+.then(r=>r.json())
+.then(r=>{
+if(r.status=="success"){
+loginBox.classList.add("hidden");
+dashboard.classList.remove("hidden");
+loadAll();
+}else alert("Login Failed");
+});
+}
+
+/* TABS */
+function tab(name){
+["orders","payments","services","users"].forEach(t=>{
+document.getElementById(t+"Tab").classList.add("hidden");
+});
+document.getElementById(name+"Tab").classList.remove("hidden");
+}
+
+/* LOAD */
+function loadAll(){
+loadOrders();
+loadPayments();
+loadServices();
+loadUsers();
+}
+
+/* ORDERS */
+let ordersData=[];
+function loadOrders(){
+fetch(API,{method:"POST",body:JSON.stringify({action:"getAllOrders"})})
+.then(r=>r.json())
+.then(d=>{
+ordersData=d;
+renderOrders(d);
+});
+}
+
+function renderOrders(data){
+let html=`<tr>
+<th>ID</th><th>Email</th><th>Platform</th>
+<th>Service</th><th>Qty</th><th>Amount</th>
+<th>Status</th><th>Action</th></tr>`;
+
+data.forEach(o=>{
+html+=`
+<tr onclick="viewOrder('${o[0]}')">
+<td>${o[0]}</td>
+<td>${o[1]}</td>
+<td>${o[2]}</td>
+<td>${o[3]}</td>
+<td>${o[5]}</td>
+<td>${o[6]}</td>
+<td>${o[7]}</td>
+<td>
+<select onchange="updateOrder('${o[0]}',this.value)">
+<option ${o[7]=='Pending'?'selected':''}>Pending</option>
+<option ${o[7]=='In Progress'?'selected':''}>In Progress</option>
+<option ${o[7]=='Completed'?'selected':''}>Completed</option>
+<option ${o[7]=='Cancelled'?'selected':''}>Cancelled</option>
+</select>
+</td>
+</tr>`;
+});
+
+ordersTable.innerHTML=html;
+}
+
+function searchOrders(q){
+q=q.toLowerCase();
+renderOrders(ordersData.filter(o=>o.join(" ").toLowerCase().includes(q)));
+}
+
+function viewOrder(id){
+const o=ordersData.find(x=>x[0]==id);
+
+modalContent.innerHTML=`
+<h3>Order Detail</h3>
+<p><b>ID:</b> ${o[0]}</p>
+<p><b>Email:</b> ${o[1]}</p>
+<p><b>Platform:</b> ${o[2]}</p>
+<p><b>Service:</b> ${o[3]}</p>
+<p><b>Link:</b> ${o[4]}</p>
+<p><b>Qty:</b> ${o[5]}</p>
+<p><b>Amount:</b> ${o[6]}</p>
+<p><b>Comments:</b> ${o[8]}</p>
+<p><b>Country:</b> ${o[10]}</p>
+<button onclick="closeModal()">Close</button>
+`;
+
+modal.classList.remove("hidden");
+}
+
+function updateOrder(id,status){
+fetch(API,{
+method:"POST",
+body:JSON.stringify({action:"updateOrderStatus",orderID:id,status})
+}).then(loadOrders);
+}
+
+/* PAYMENTS */
+function loadPayments(){
+fetch(API,{method:"POST",body:JSON.stringify({action:"getPayments"})})
+.then(r=>r.json())
+.then(d=>{
+let html=`<tr><th>ID</th><th>Email</th><th>Amount</th><th>Status</th><th>Action</th></tr>`;
+d.forEach(p=>{
+html+=`
+<tr>
+<td>${p[0]}</td>
+<td>${p[1]}</td>
+<td>${p[2]}</td>
+<td>${p[6]}</td>
+<td>
+<button onclick="approve('${p[0]}')">Approve</button>
+<button onclick="reject('${p[0]}')">Reject</button>
+</td>
+</tr>`;
+});
+paymentsTable.innerHTML=html;
+});
+}
+
+function approve(id){
+fetch(API,{method:"POST",body:JSON.stringify({action:"approvePayment",paymentID:id})})
+.then(loadPayments);
+}
+function reject(id){
+fetch(API,{method:"POST",body:JSON.stringify({action:"rejectPayment",paymentID:id})})
+.then(loadPayments);
+}
+
+/* SERVICES */
+let servicesData=[];
+function loadServices(){
+fetch(API,{method:"POST",body:JSON.stringify({action:"getAllServices"})})
+.then(r=>r.json())
+.then(res=>{
+servicesData=res.data;
+let html=`<tr><th>ID</th><th>Name</th><th>Rate</th><th>Action</th></tr>`;
+res.data.forEach(s=>{
+html+=`
+<tr>
+<td>${s[0]}</td>
+<td>${s[2]}</td>
+<td>${s[3]}</td>
+<td>
+<button onclick="openService('${s[0]}')">Edit</button>
+<button onclick="deleteService('${s[0]}')">Delete</button>
+</td>
+</tr>`;
+});
+servicesTable.innerHTML=html;
+});
+}
+
+function openService(id){
+let s=servicesData.find(x=>x[0]==id)||{};
+
+modalContent.innerHTML=`
+<h3>Service</h3>
+<input id="sName" value="${s[2]||''}" placeholder="Name">
+<input id="sRate" value="${s[3]||''}" placeholder="Rate">
+<input id="sMin" value="${s[5]||''}" placeholder="Min">
+<input id="sMax" value="${s[6]||''}" placeholder="Max">
+<input id="sPlatform" value="${s[1]||''}" placeholder="Platform">
+
+<button onclick="saveService('${id||''}')">Save</button>
+<button onclick="closeModal()">Close</button>
+`;
+
+modal.classList.remove("hidden");
+}
+
+function saveService(id){
+fetch(API,{
+method:"POST",
+body:JSON.stringify({
+action:"saveService",
+serviceID:id,
+serviceName:sName.value,
+rate:sRate.value,
+minQty:sMin.value,
+maxQty:sMax.value,
+platform:sPlatform.value
+})
+}).then(()=>{
+closeModal();
+loadServices();
+});
+}
+
+function deleteService(id){
+fetch(API,{
+method:"POST",
+body:JSON.stringify({action:"deleteService",serviceID:id})
+}).then(loadServices);
+}
+
+/* USERS */
+function loadUsers(){
+fetch(API,{method:"POST",body:JSON.stringify({action:"getUsers"})})
+.then(r=>r.json())
+.then(d=>{
+let html=`<tr><th>ID</th><th>Name</th><th>Email</th><th>Balance</th><th>Action</th></tr>`;
+d.forEach(u=>{
+html+=`
+<tr>
+<td>${u[0]}</td>
+<td>${u[1]}</td>
+<td>${u[4]}</td>
+<td>${u[6]}</td>
+<td>
+<button onclick="toggle('${u[0]}')">Block/Unblock</button>
+<button onclick="addBalance('${u[4]}')">Add Balance</button>
+</td>
+</tr>`;
+});
+usersTable.innerHTML=html;
+});
+}
+
+function toggle(id){
+fetch(API,{method:"POST",body:JSON.stringify({action:"toggleUser",userID:id})})
+.then(loadUsers);
+}
+
+/* MANUAL BALANCE */
+function addBalance(email){
+modalContent.innerHTML=`
+<h3>Add Balance</h3>
+<input id="bal" placeholder="Amount">
+<button onclick="saveBalance('${email}')">Add</button>
+<button onclick="closeModal()">Close</button>
+`;
+modal.classList.remove("hidden");
+}
+
+function saveBalance(email){
+fetch(API,{
+method:"POST",
+body:JSON.stringify({
+action:"submitPayment",
+email:email,
+amount:bal.value,
+method:"Manual",
+txnID:"ADMIN"
+})
+}).then(()=>{
+closeModal();
+loadUsers();
+});
+}
+
+/* MODAL */
+function closeModal(){
+modal.classList.add("hidden");
+}
+
+</script>
+</body>
+</html>
